@@ -353,14 +353,14 @@ test('the same search for every input item is sent once', async () => {
 	const page = { body: { data: [shot()], next_cursor: null } };
 	const same = await run([search, search, search], [page]);
 	assert.equal(same.requests.length, 1);
-	assert.equal(same.items.length, 3);
 	assert.deepEqual(
 		same.items.map(({ pairedItem }) => pairedItem.item),
-		[0, 1, 2],
+		[0],
 	);
 
 	const other = await run([search, { ...search, query: 'rain' }], [page, page]);
 	assert.equal(other.requests.length, 2);
+	assert.equal(other.items.length, 2);
 
 	const orders = await run(
 		[clip, clip],
@@ -370,6 +370,7 @@ test('the same search for every input item is sent once', async () => {
 		],
 	);
 	assert.equal(orders.requests.length, 2);
+	assert.equal(orders.items.length, 2);
 });
 
 test('Stop stops the node before the next item and while it waits', async () => {

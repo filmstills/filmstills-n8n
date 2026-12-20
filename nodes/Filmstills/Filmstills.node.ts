@@ -65,8 +65,15 @@ export class Filmstills implements INodeType {
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const result: INodeExecutionData[] = [];
 
+		// The same read for several input items gives its results once, not once per item.
+		const several = this.getInputData().length > 1;
+		const done = new Set<string>();
+
 		const runItem = async (i: number) => {
+			const key = several ? readKey.call(this, i) : undefined;
+			if (key !== undefined && done.has(key)) return;
 			const items = await run.call(this, i);
+			if (key !== undefined) done.add(key);
 			result.push(...items.map((item) => ({ ...item, pairedItem: { item: i } })));
 		};
 
@@ -89,6 +96,34 @@ export class Filmstills implements INodeType {
 }
 
 const asItems = (list: IDataObject[]): INodeExecutionData[] => list.map((json) => ({ json }));
+
+// Operations that only read: the same parameters give the same results.
+const READS = [
+	'shot:search',
+	'shot:searchByLine',
+	'shot:getSimilar',
+	'shot:get',
+	'film:get',
+	'film:getMany',
+	'film:getShots',
+];
+const READ_PARAMETERS = [
+	'query',
+	'limit',
+	'returnAll',
+	'filters',
+	'simplify',
+	'shotId',
+	'filmSlug',
+];
+
+/** What a read operation of this item asks for; undefined when the operation changes something. */
+function readKey(this: IExecuteFunctions, i: number): string | undefined {
+	const action = `${this.getNodeParameter('resource', i)}:${this.getNodeParameter('operation', i)}`;
+	if (!READS.includes(action)) return undefined;
+	const values = READ_PARAMETERS.map((name) => this.getNodeParameter(name, i, null));
+	return JSON.stringify([action, ...values]);
+}
 
 async function run(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
 	const action = `${this.getNodeParameter('resource', i)}:${this.getNodeParameter('operation', i)}`;
