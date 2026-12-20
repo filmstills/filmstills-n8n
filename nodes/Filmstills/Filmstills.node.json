@@ -1,0 +1,11 @@
+{
+	"node": "@filmstills/n8n-nodes-filmstills.filmstills",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Marketing & Content", "Data & Storage"],
+	"alias": ["film", "movie", "cinema", "shot", "frame", "reference", "quote", "dialogue"],
+	"resources": {
+		"credentialDocumentation": [{ "url": "https://filmstills.io/docs/api?utm_source=n8n" }],
+		"primaryDocumentation": [{ "url": "https://github.com/filmstills/filmstills-n8n#readme" }]
+	}
+}

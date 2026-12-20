@@ -1,0 +1,22 @@
+# Fails when the live API has a search parameter or a value this node does not know yet.
+name: API changes
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: curl --fail --silent --show-error --user-agent filmstills-n8n-check --output openapi.json https://filmstills.io/docs/api/openapi.json
+      - run: npm test

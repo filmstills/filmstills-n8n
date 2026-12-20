@@ -1,0 +1,37 @@
+{
+  "name": "@filmstills/n8n-nodes-filmstills",
+  "version": "0.1.0",
+  "description": "n8n node for filmstills: search shots from real films by description, image or line of dialogue, and get stills and clips.",
+  "keywords": ["n8n-community-node-package", "n8n", "film", "stills", "cinematography", "reference", "movie", "shots", "image-search"],
+  "homepage": "https://filmstills.io/api?utm_source=n8n",
+  "repository": { "type": "git", "url": "git+https://github.com/filmstills/filmstills-n8n.git" },
+  "bugs": "https://github.com/filmstills/filmstills-n8n/issues",
+  "license": "MIT",
+  "author": { "name": "filmstills", "email": "dev@filmstills.io" },
+  "engines": { "node": ">=22" },
+  "publishConfig": { "access": "public" },
+  "files": ["dist", "!dist/tsconfig.tsbuildinfo"],
+  "scripts": {
+    "build": "n8n-node build",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "format": "prettier --write credentials nodes tests",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": ["dist/credentials/FilmstillsApi.credentials.js"],
+    "nodes": ["dist/nodes/Filmstills/Filmstills.node.js"]
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "^1.7.3",
+    "eslint": "9.39.4",
+    "prettier": "3.8.3",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": { "n8n-workflow": "*" }
+}

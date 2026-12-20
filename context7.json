@@ -1,0 +1,11 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "filmstills for n8n",
+  "description": "Official n8n community node for filmstills: search real film stills by description, image or line of dialogue, and get images and video clips of the shots in workflows and AI agents.",
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "RELEASING.md"
+  ],
+  "url": "https://context7.com/filmstills/filmstills-n8n",
+  "public_key": "pk_TpcQh6XhiUoDJ6mGY108m"
+}

@@ -1,0 +1,89 @@
+{
+	"name": "Find a line of dialogue and download its clip",
+	"nodes": [
+		{
+			"parameters": {},
+			"id": "5a0d2a6e-6a0f-4a0e-9b59-0d0f5d1f3c01",
+			"name": "Start",
+			"type": "n8n-nodes-base.manualTrigger",
+			"typeVersion": 1,
+			"position": [0, 0]
+		},
+		{
+			"parameters": {
+				"resource": "shot",
+				"operation": "searchByLine",
+				"query": "you're special",
+				"limit": 5,
+				"simplify": true,
+				"filters": {}
+			},
+			"id": "5a0d2a6e-6a0f-4a0e-9b59-0d0f5d1f3c02",
+			"name": "Find the line",
+			"type": "@filmstills/n8n-nodes-filmstills.filmstills",
+			"typeVersion": 1,
+			"position": [220, 0]
+		},
+		{
+			"parameters": {
+				"conditions": {
+					"options": {
+						"caseSensitive": true,
+						"leftValue": "",
+						"typeValidation": "strict",
+						"version": 2
+					},
+					"conditions": [
+						{
+							"id": "5a0d2a6e-6a0f-4a0e-9b59-0d0f5d1f3c10",
+							"leftValue": "={{ $json.placeholder }}",
+							"rightValue": "",
+							"operator": { "type": "boolean", "operation": "false", "singleValue": true }
+						}
+					],
+					"combinator": "and"
+				},
+				"options": {}
+			},
+			"id": "5a0d2a6e-6a0f-4a0e-9b59-0d0f5d1f3c03",
+			"name": "Only lines with a shot",
+			"type": "n8n-nodes-base.filter",
+			"typeVersion": 2.2,
+			"position": [440, 0]
+		},
+		{
+			"parameters": { "maxItems": 1 },
+			"id": "5a0d2a6e-6a0f-4a0e-9b59-0d0f5d1f3c04",
+			"name": "First one",
+			"type": "n8n-nodes-base.limit",
+			"typeVersion": 1,
+			"position": [660, 0]
+		},
+		{
+			"parameters": {
+				"resource": "clip",
+				"operation": "create",
+				"shotId": { "__rl": true, "mode": "id", "value": "={{ $json.shot_id }}" },
+				"format": "mp4",
+				"wait": true,
+				"download": true,
+				"outputBinaryField": "data",
+				"options": { "time": "={{ $json.time }}", "end": "={{ $json.end }}" }
+			},
+			"id": "5a0d2a6e-6a0f-4a0e-9b59-0d0f5d1f3c05",
+			"name": "Make the clip",
+			"type": "@filmstills/n8n-nodes-filmstills.filmstills",
+			"typeVersion": 1,
+			"position": [880, 0]
+		}
+	],
+	"connections": {
+		"Start": { "main": [[{ "node": "Find the line", "type": "main", "index": 0 }]] },
+		"Find the line": {
+			"main": [[{ "node": "Only lines with a shot", "type": "main", "index": 0 }]]
+		},
+		"Only lines with a shot": { "main": [[{ "node": "First one", "type": "main", "index": 0 }]] },
+		"First one": { "main": [[{ "node": "Make the clip", "type": "main", "index": 0 }]] }
+	},
+	"settings": { "executionOrder": "v1" }
+}
