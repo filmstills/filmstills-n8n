@@ -23,7 +23,7 @@ npm can only trust a package that exists, so the first release needs a token:
 
 1. `npx @n8n/scan-community-package @filmstills/n8n-nodes-filmstills` must pass. Before publishing, run it on the folder instead: `npx @n8n/scan-community-package ./`.
 2. Submit the package at [creators.n8n.io/nodes](https://creators.n8n.io/nodes) and tick "I am an official representative of this integration". They look at the email domain, the npm scope, the GitHub organization and a page on filmstills.io that lists the package.
-3. The review can take up to four weeks. Every new version is reviewed again.
+3. The review can take up to four weeks. Every new version is reviewed again. Once the node is verified, update "Installation" in the README: it can then be installed on n8n Cloud and from the nodes panel.
 
 ## Trying it in a real n8n
 

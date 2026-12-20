@@ -2,11 +2,25 @@
 
 Official n8n community node for [filmstills](https://filmstills.io/?utm_source=n8n): search reference shots from real films by description, by image or by a line of dialogue, and get stills and short clips.
 
+![A workflow that finds a line of dialogue and makes a clip of it](docs/workflow.png)
+
+## Installation
+
+Only the owner or an admin of the n8n instance can install community nodes.
+
+**Self-hosted n8n, from the menu.** n8n does not install unverified community nodes unless you allow them: start it with the environment variable `N8N_UNVERIFIED_PACKAGES_ENABLED=true`. Then open **Settings → Community nodes → Install a community node**, enter the name and press **Install**:
+
 ```
 @filmstills/n8n-nodes-filmstills
 ```
 
-In n8n open **Settings → Community nodes → Install** and enter the name above ([how community nodes work](https://docs.n8n.io/integrations/community-nodes/installation/)).
+**Self-hosted n8n, by hand** (also the way for [queue mode](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)): run this where n8n runs, then restart it.
+
+```bash
+mkdir -p ~/.n8n/nodes && cd ~/.n8n/nodes && npm install @filmstills/n8n-nodes-filmstills
+```
+
+**n8n Cloud** takes only nodes verified by n8n. This node is not verified yet.
 
 ## Credentials
 
@@ -45,7 +59,7 @@ Two things it shows:
 
 ## As a tool for AI agents
 
-Connect the node to the **Tool** input of an AI Agent and let the model fill in the description or the line. Older self-hosted versions of n8n allow community nodes as tools only with the environment variable `N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true`.
+Connect the node to the **Tool** input of an AI Agent and let the model fill in the description or the line. No extra setting is needed in n8n 3.6.8.
 
 ## Good to know
 
