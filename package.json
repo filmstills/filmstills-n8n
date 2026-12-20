@@ -10,7 +10,7 @@
   "author": { "name": "filmstills", "email": "dev@filmstills.io" },
   "engines": { "node": ">=22" },
   "publishConfig": { "access": "public" },
-  "files": ["dist", "!dist/tsconfig.tsbuildinfo"],
+  "files": ["dist", "!dist/tsconfig.tsbuildinfo", "!dist/docs"],
   "scripts": {
     "build": "n8n-node build",
     "dev": "n8n-node dev",
