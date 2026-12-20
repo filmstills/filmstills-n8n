@@ -1,6 +1,6 @@
 # filmstills for n8n
 
-Official n8n community node for [filmstills](https://filmstills.io/?utm_source=n8n): search reference shots from real films by description, by image or by a line of dialogue, and get stills and short clips.
+Official n8n community node for [filmstills](https://filmstills.io/integrations/n8n?utm_source=n8n): search reference shots from real films by description, by image or by a line of dialogue, and get stills and short clips.
 
 ![A workflow that finds a line of dialogue and makes a clip of it](docs/workflow.png)
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "n8n node for filmstills: search shots from real films by description, image or line of dialogue, and get stills and clips.",
   "keywords": ["n8n-community-node-package", "n8n", "film", "stills", "cinematography", "reference", "movie", "shots", "image-search"],
-  "homepage": "https://filmstills.io/api?utm_source=n8n",
+  "homepage": "https://filmstills.io/integrations/n8n?utm_source=n8n",
   "repository": { "type": "git", "url": "git+https://github.com/filmstills/filmstills-n8n.git" },
   "bugs": "https://github.com/filmstills/filmstills-n8n/issues",
   "license": "MIT",
