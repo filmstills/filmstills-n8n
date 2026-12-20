@@ -348,3 +348,52 @@ test('with Continue On Fail the other items go on', async () => {
 	});
 	assert.deepEqual(items[1].pairedItem, { item: 1 });
 });
+
+test('the same search for every input item is sent once', async () => {
+	const page = { body: { data: [shot()], next_cursor: null } };
+	const same = await run([search, search, search], [page]);
+	assert.equal(same.requests.length, 1);
+	assert.equal(same.items.length, 3);
+	assert.deepEqual(
+		same.items.map(({ pairedItem }) => pairedItem.item),
+		[0, 1, 2],
+	);
+
+	const other = await run([search, { ...search, query: 'rain' }], [page, page]);
+	assert.equal(other.requests.length, 2);
+
+	const orders = await run(
+		[clip, clip],
+		[
+			{ body: { clip: { id: 'c1', status: 'done', format: 'mp4' } } },
+			{ body: { clip: { id: 'c2', status: 'done', format: 'mp4' } } },
+		],
+	);
+	assert.equal(orders.requests.length, 2);
+});
+
+test('Stop stops the node before the next item and while it waits', async () => {
+	const stop = new AbortController();
+	const fake = context([search, { ...search, query: 'rain' }], [], { signal: stop.signal });
+	fake.helpers.httpRequestWithAuthentication = async (_credential, options) => {
+		fake.requests.push(options);
+		assert.equal(options.abortSignal, stop.signal);
+		stop.abort();
+		return { statusCode: 200, headers: {}, body: { data: [shot()], next_cursor: null } };
+	};
+	await assert.rejects(node.execute.call(fake), /The execution was stopped/);
+	assert.equal(fake.requests.length, 1);
+
+	const waiting = new AbortController();
+	const started = Date.now();
+	const clipFake = context(
+		clip,
+		[{ body: { clip: { id: 'c1', status: 'queued', format: 'mp4' } } }],
+		{
+			signal: waiting.signal,
+		},
+	);
+	setTimeout(() => waiting.abort(), 50);
+	await assert.rejects(node.execute.call(clipFake), /The execution was stopped/);
+	assert.ok(Date.now() - started < 2000);
+});

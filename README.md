@@ -64,7 +64,7 @@ Connect the node to the **Tool** input of an AI Agent and let the model fill in 
 ## Good to know
 
 - Image and clip links live for 1 hour. Keep the shot ID, not the link, or use **Download File**.
-- `thumbnail_url` and `preview_url` are for showing to people: the site may refuse them to programs. To get a file, use **Get Image**.
+- `thumbnail_url` and `preview_url` are small pictures for showing to people; they open for at least a day. To get a full-size file, use **Get Image**.
 - Search results already carry each shot with its film. Do not call **Get** for every one of them.
 - Calls, searches, downloads and clips count against [your plan](https://filmstills.io/pricing?utm_source=n8n). The API takes up to 60 requests a minute and up to 3 searches at a time. When it is busy, the node waits and tries again, twice.
 

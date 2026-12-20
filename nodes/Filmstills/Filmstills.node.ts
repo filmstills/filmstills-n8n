@@ -1,7 +1,6 @@
 import {
 	NodeConnectionTypes,
 	NodeOperationError,
-	sleep,
 	type IDataObject,
 	type IExecuteFunctions,
 	type ILoadOptionsFunctions,
@@ -13,7 +12,7 @@ import {
 
 import { properties } from './descriptions';
 import { simplifyFilm, simplifyLine, simplifySaved, simplifyShot } from './simplify';
-import { apiRequest, apiRequestItems, download } from './transport';
+import { apiRequest, apiRequestItems, download, pause, stopIfCancelled } from './transport';
 
 const CLIP_TYPES: Record<string, string> = {
 	gif: 'image/gif',
@@ -72,6 +71,7 @@ export class Filmstills implements INodeType {
 		};
 
 		for (let i = 0; i < this.getInputData().length; i++) {
+			stopIfCancelled.call(this, i);
 			if (!this.continueOnFail()) {
 				await runItem(i);
 				continue;
@@ -79,6 +79,7 @@ export class Filmstills implements INodeType {
 			try {
 				await runItem(i);
 			} catch (error) {
+				stopIfCancelled.call(this, i);
 				result.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
 			}
 		}
@@ -108,6 +109,7 @@ async function run(this: IExecuteFunctions, i: number): Promise<INodeExecutionDa
 				{
 					qs: { ...searchFilters.call(this, i), limit },
 					itemIndex: i,
+					reuse: true,
 				},
 			);
 			return asItems(simplified.call(this, i, data as IDataObject[], simplifyShot));
@@ -115,6 +117,7 @@ async function run(this: IExecuteFunctions, i: number): Promise<INodeExecutionDa
 		case 'shot:get': {
 			const shot = await apiRequest.call(this, 'GET', `/frames/${shotId.call(this, i)}`, {
 				itemIndex: i,
+				reuse: true,
 			});
 			return asItems(simplified.call(this, i, [shot], simplifyShot));
 		}
@@ -136,6 +139,7 @@ async function run(this: IExecuteFunctions, i: number): Promise<INodeExecutionDa
 		case 'film:get': {
 			const film = await apiRequest.call(this, 'GET', `/films/${filmSlug.call(this, i)}`, {
 				itemIndex: i,
+				reuse: true,
 			});
 			return asItems(simplified.call(this, i, [film], simplifyFilm));
 		}
@@ -317,7 +321,7 @@ async function createClip(this: IExecuteFunctions, i: number): Promise<INodeExec
 				},
 			);
 		}
-		await sleep(CLIP_CHECK_INTERVAL * 1000);
+		await pause.call(this, CLIP_CHECK_INTERVAL * 1000, i);
 		clip = await getClip.call(this, i, String(clip.id));
 	}
 

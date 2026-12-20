@@ -1,5 +1,5 @@
 /** A stand-in for n8n: parameters of each item, answers of the API in order, and a record of the requests. */
-export function context(parameters, answers, { binary, continueOnFail = false } = {}) {
+export function context(parameters, answers, { binary, continueOnFail = false, signal } = {}) {
 	const list = Array.isArray(parameters) ? parameters : [parameters];
 	const requests = [];
 	const next = (options, withKey) => {
@@ -15,6 +15,7 @@ export function context(parameters, answers, { binary, continueOnFail = false } 
 		getInputData: () => list.map(() => ({ json: {} })),
 		getNode: () => ({ id: '1', name: 'Filmstills', type: 'filmstills', typeVersion: 1 }),
 		continueOnFail: () => continueOnFail,
+		getExecutionCancelSignal: () => signal,
 		getCredentials: async () => ({ apiKey: 'fs_secret', baseUrl: 'https://api.test/v1' }),
 		getNodeParameter(name, item, fallback, options) {
 			const value = list[item][name] ?? fallback;
