@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+API 1.9.0: who is in the shot.
+
+- **Shot → Get** has **People in the Shot**: where each face is, and with **Faces and Names** also the actor and the character. Names have a daily limit: past it `person` is empty, `named` is true and `people_note` says so.
+- New filter **Actor** in **Shot → Search by Text** and **Film → Get Best Shots**: only shots with this actor, by name or slug. Only on Pro ×10, otherwise the API answers 403 `actor_filter_not_in_plan`.
+
 ## 0.1.1
 
 - Stop now stops the node at once: before the next item, during a retry and while it waits for a clip.

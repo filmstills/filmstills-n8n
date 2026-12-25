@@ -14,6 +14,7 @@ export const simplifyShot = (shot: IDataObject): IDataObject => ({
 	...pick(shot, ['id']),
 	...filmName(shot),
 	...pick(shot, ['timecode', 'shot', 'light', 'colors', 'has_preview', 'url', 'thumbnail_url']),
+	...pick(shot, ['people', 'people_note']),
 });
 
 /** A saved shot comes without the year, the light and the colors, but with its folders. */

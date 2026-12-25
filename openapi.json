@@ -2,10 +2,54 @@
     "openapi": "3.1.0",
     "info": {
         "title": "filmstills API",
-        "version": "1.8.0",
+        "version": "1.9.0",
         "description": "Search reference shots from films by meaning, by image and by a line of dialogue. The same tools are available as an MCP server at https://filmstills.io/mcp.",
         "x-versioning": "Version 1 only grows: new endpoints, optional parameters, response fields, error codes and enum values can appear at any time, so ignore what you do not know. Anything that would break existing code goes to /api/v2.",
         "x-changelog": [
+            {
+                "version": "1.9.0",
+                "date": "2026-12-25",
+                "changes": [
+                    "GET /frames/{id}: faces=1 adds people — where each face is and whether we know the name; names=1 also adds the actor and the character. Names have a daily limit, people_note says when it is used up.",
+                    "actor filter in GET /search and GET /films/{slug}/frames, on Pro ×10: only shots where this actor is named. New error codes: 403 actor_filter_not_in_plan, 404 actor_not_found, 422 actor_not_in_film."
+                ]
+            },
+            {
+                "version": "1.8.5",
+                "date": "2026-12-25",
+                "changes": [
+                    "The message of 503 busy says what happened: no free place right now, or search is temporarily not working on our side. The code is the same.",
+                    "POST /search/image: up to 2 searches by image run at a time on the whole site; an extra one waits a few seconds, then gets 503 busy with Retry-After."
+                ]
+            },
+            {
+                "version": "1.8.4",
+                "date": "2026-12-24",
+                "changes": [
+                    "GET /saved and GET /folders are free: they no longer count against the quota and work when it is used up."
+                ]
+            },
+            {
+                "version": "1.8.3",
+                "date": "2026-12-23",
+                "changes": [
+                    "Up to 10 clips of one account are made at a time: an extra POST /frames/{id}/clips gets 429 too_many_at_once with Retry-After."
+                ]
+            },
+            {
+                "version": "1.8.2",
+                "date": "2026-12-20",
+                "changes": [
+                    "The color filter now searches every shot of that color in the catalog, not only the closest matches: searches with color return many more shots."
+                ]
+            },
+            {
+                "version": "1.8.1",
+                "date": "2026-12-20",
+                "changes": [
+                    "thumbnail_url, preview_url and 480 px links now open in scripts and on servers too, for at least 24 hours after the answer; before, only browsers could open them."
+                ]
+            },
             {
                 "version": "1.8.0",
                 "date": "2026-12-20",
@@ -167,7 +211,7 @@
                         "name": "color",
                         "in": "query",
                         "required": false,
-                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. A rare color with a narrow query can return few shots: the color is picked among the closest matches.",
+                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. The whole catalog is searched in that color; only shots close enough to the query come back, so a rare color with a narrow query can still return few.",
                         "schema": {
                             "type": "string"
                         }
@@ -244,6 +288,15 @@
                         "in": "query",
                         "required": false,
                         "description": "Film slug: search inside one film.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "actor",
+                        "in": "query",
+                        "required": false,
+                        "description": "Only shots with this actor in them; with film — only their shots in that film. Name or slug: ryan-gosling. Pro ×10 only, otherwise 403 actor_filter_not_in_plan. Each new actor + film pair counts once in the daily limit of actor names; when it ends, shots of new pairs are left out and actor_note says how many.",
                         "schema": {
                             "type": "string"
                         }
@@ -356,7 +409,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -366,7 +419,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -376,7 +429,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -386,7 +439,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -436,7 +489,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -493,7 +546,7 @@
                                     },
                                     "color": {
                                         "type": "string",
-                                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. A rare color with a narrow query can return few shots: the color is picked among the closest matches."
+                                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. The whole catalog is searched in that color; only shots close enough to the query come back, so a rare color with a narrow query can still return few."
                                     },
                                     "faces": {
                                         "type": "string",
@@ -582,7 +635,7 @@
                                     },
                                     "color": {
                                         "type": "string",
-                                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. A rare color with a narrow query can return few shots: the color is picked among the closest matches."
+                                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. The whole catalog is searched in that color; only shots close enough to the query come back, so a rare color with a narrow query can still return few."
                                     },
                                     "faces": {
                                         "type": "string",
@@ -722,7 +775,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -732,7 +785,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -742,7 +795,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -752,7 +805,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -802,7 +855,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -970,7 +1023,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -980,7 +1033,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -990,7 +1043,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1000,7 +1053,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1050,7 +1103,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1117,7 +1170,7 @@
                         "name": "color",
                         "in": "query",
                         "required": false,
-                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. A rare color with a narrow query can return few shots: the color is picked among the closest matches.",
+                        "description": "Color in the shot: red, orange, yellow, green, teal, blue, purple, pink or brown — or two joined by a comma (\"teal,orange\"), and the shot has both. bw — black and white (almost no color), alone. The whole catalog is searched in that color; only shots close enough to the query come back, so a rare color with a narrow query can still return few.",
                         "schema": {
                             "type": "string"
                         }
@@ -1282,7 +1335,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1292,7 +1345,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1312,7 +1365,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1322,7 +1375,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1372,7 +1425,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1405,6 +1458,24 @@
                         "description": "Shot id, 26 characters.",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "faces",
+                        "in": "query",
+                        "required": false,
+                        "description": "Set to 1 to add people: where each face is — box (fractions of the image: x, y, w, h) and named (whether we know the name). No limit besides the call itself.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "names",
+                        "in": "query",
+                        "required": false,
+                        "description": "Set to 1 to add people with names: person (the actor) and character for each face. A daily limit of new actors per film: past it the boxes still come, person is null with named true, and people_note says so.",
+                        "schema": {
+                            "type": "boolean"
                         }
                     }
                 ],
@@ -1481,7 +1552,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1491,7 +1562,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1511,7 +1582,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1551,7 +1622,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1575,7 +1646,7 @@
                     "Shots"
                 ],
                 "summary": "Image link",
-                "description": "A link to the image without letterbox bars, WebP. The 480 px link is the same as thumbnail_url: it works for 30 to 31 days and is not a download. 960, 1280 and 1920 px links live 1 hour; each counts as a download in your plan (https://filmstills.io/pricing). A width above 1920 px gives 1920 px, on every plan; see width in the answer.",
+                "description": "A link to the image without letterbox bars, WebP. The 480 px link is the same as thumbnail_url: it works for 30 to 31 days in a browser, for at least 24 hours in scripts and on servers, and is not a download. 960, 1280 and 1920 px links live 1 hour; each counts as a download in your plan (https://filmstills.io/pricing). A width above 1920 px gives 1920 px, on every plan; see width in the answer.",
                 "parameters": [
                     {
                         "name": "id",
@@ -1642,7 +1713,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1652,7 +1723,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1672,7 +1743,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1682,7 +1753,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1722,7 +1793,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1746,7 +1817,7 @@
                     "Clips"
                 ],
                 "summary": "Order a clip",
-                "description": "A clip of the whole shot, from cut to cut, with sound in mp4 and webm (gif has no sound); a shot longer than 15 s gives 15 s around the frame. For a shot from GET /lines, pass the line's time and end: the clip covers the whole line with 0.5 s around it: at least 6 s (a short line in the middle), up to 8 s. Only shots with has_preview: true have clips (otherwise 422 clip_unavailable). Answers 202 with status queued or running; poll GET /clips/{id} every 2–3 s, usually ready in 10–60 s, give up after 3 minutes. A ready clip (200, status done) has a signed download link that lives 1 hour. Ordering the same shot and format again gives the same clip. Clips count against your plan (https://filmstills.io/pricing): a clip counts once a day, when its link is given.",
+                "description": "A clip of the whole shot, from cut to cut, with sound in mp4 and webm (gif has no sound); a shot longer than 15 s gives 15 s around the frame. For a shot from GET /lines, pass the line's time and end: the clip covers the whole line from 0.3 s before it to 0.5 s after it: at least 6 s (a short line is followed by what comes next), up to 8 s. Only shots with has_preview: true have clips (otherwise 422 clip_unavailable). Answers 202 with status queued or running; poll GET /clips/{id} every 2–3 s, usually ready in 10–60 s, give up after 3 minutes. A ready clip (200, status done) has a signed download link that lives 1 hour. Ordering the same shot and format again gives the same clip. Clips count against your plan (https://filmstills.io/pricing): a clip counts once a day, when its link is given.",
                 "parameters": [
                     {
                         "name": "id",
@@ -1879,7 +1950,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1889,7 +1960,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1909,7 +1980,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1919,7 +1990,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -1959,7 +2030,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2044,7 +2115,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2054,7 +2125,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2064,7 +2135,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2104,7 +2175,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2260,7 +2331,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2270,7 +2341,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2280,7 +2351,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2320,7 +2391,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2421,7 +2492,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2431,7 +2502,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2451,7 +2522,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2491,7 +2562,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2522,6 +2593,15 @@
                         "in": "path",
                         "required": true,
                         "description": "Film slug, e.g. blade-runner-2049-2017.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "actor",
+                        "in": "query",
+                        "required": false,
+                        "description": "All shots of this actor in the film, in story order, instead of the best shots; total says how many. Name or slug: ryan-gosling. Pro ×10 only, otherwise 403 actor_filter_not_in_plan. Each new actor + film pair counts once in the daily limit of actor names; when it ends, shots of new pairs are left out and actor_note says how many.",
                         "schema": {
                             "type": "string"
                         }
@@ -2643,7 +2723,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2653,7 +2733,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2673,7 +2753,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2683,7 +2763,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2723,7 +2803,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2747,7 +2827,7 @@
                     "Saved"
                 ],
                 "summary": "Saved shots",
-                "description": "Your saved shots, newest first; with folder, the shots of one folder, last added first. Each shot is kept as it was when saved, so the list works even when search is busy; a shot taken off the site has removed: true and no links. For light, faces and neighbours use GET /frames/{id}.",
+                "description": "Your saved shots, newest first; with folder, the shots of one folder, last added first. Each shot is kept as it was when saved, so the list works even when search is busy; a shot taken off the site has removed: true and no links. For light, faces and neighbours use GET /frames/{id}. Free: does not count against your quota.",
                 "parameters": [
                     {
                         "name": "folder",
@@ -2853,7 +2933,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2863,7 +2943,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2873,7 +2953,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2883,7 +2963,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -2923,7 +3003,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3043,7 +3123,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3053,7 +3133,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3073,7 +3153,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3083,7 +3163,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3123,7 +3203,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3194,7 +3274,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3204,7 +3284,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3214,7 +3294,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3254,7 +3334,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3278,7 +3358,7 @@
                     "Saved"
                 ],
                 "summary": "Folders",
-                "description": "Your folders, the one you added to last first. count is the number of shots still on the site.",
+                "description": "Your folders, the one you added to last first. count is the number of shots still on the site. Free: does not count against your quota.",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -3304,7 +3384,7 @@
                                             "id": 12,
                                             "name": "Neon nights",
                                             "count": 15,
-                                            "url": "https://filmstills.io/saved/12",
+                                            "url": "https://filmstills.io/saved/neon-nights",
                                             "created_at": "2026-12-10T18:02:00Z",
                                             "last_added_at": "2026-12-12T09:41:00Z"
                                         }
@@ -3324,7 +3404,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3334,7 +3414,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3374,7 +3454,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3442,7 +3522,7 @@
                                     "id": 12,
                                     "name": "Neon nights",
                                     "count": 15,
-                                    "url": "https://filmstills.io/saved/12",
+                                    "url": "https://filmstills.io/saved/neon-nights",
                                     "created_at": "2026-12-10T18:02:00Z",
                                     "last_added_at": "2026-12-12T09:41:00Z"
                                 }
@@ -3471,7 +3551,7 @@
                                     "id": 12,
                                     "name": "Neon nights",
                                     "count": 15,
-                                    "url": "https://filmstills.io/saved/12",
+                                    "url": "https://filmstills.io/saved/neon-nights",
                                     "created_at": "2026-12-10T18:02:00Z",
                                     "last_added_at": "2026-12-12T09:41:00Z"
                                 }
@@ -3489,7 +3569,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3499,7 +3579,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3509,7 +3589,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3549,7 +3629,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3630,7 +3710,7 @@
                                     "id": 12,
                                     "name": "Halcyon — night exteriors",
                                     "count": 15,
-                                    "url": "https://filmstills.io/saved/12",
+                                    "url": "https://filmstills.io/saved/neon-nights",
                                     "created_at": "2026-12-10T18:02:00Z",
                                     "last_added_at": "2026-12-12T09:41:00Z"
                                 }
@@ -3648,7 +3728,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3658,7 +3738,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3678,7 +3758,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3688,7 +3768,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3728,7 +3808,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3799,7 +3879,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3809,7 +3889,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3819,7 +3899,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3859,7 +3939,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -3964,7 +4044,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3974,7 +4054,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3994,7 +4074,7 @@
                         }
                     },
                     "422": {
-                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
+                        "description": "validation_failed, query_too_short, query_too_long, image_too_large, image_unreadable — see details.field; actor_not_in_film — the actor is not in the cast of this film; clip_unavailable — the shot has no video; saved_limit, folders_limit — too many saved shots or folders.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4004,7 +4084,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -4044,7 +4124,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -4142,7 +4222,7 @@
                         }
                     },
                     "403": {
-                        "description": "plan_required — not in your plan; account_blocked — the account is blocked, the message says why.",
+                        "description": "plan_required — not in your plan; actor_filter_not_in_plan — the actor filter comes with Pro ×10; account_blocked — the account is blocked, the message says why.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4152,7 +4232,7 @@
                         }
                     },
                     "404": {
-                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); frame_not_saved — the shot is not in your saved shots.",
+                        "description": "frame_not_found, film_not_found, clip_not_found, folder_not_found — no such shot, film, clip or folder (film_not_found lists films with a similar title in details.films, if any); actor_not_found — no actor with this name or slug; frame_not_saved — the shot is not in your saved shots.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4162,7 +4242,7 @@
                         }
                     },
                     "429": {
-                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted); see Retry-After.",
+                        "description": "rate_limited (60 requests a minute), quota_exceeded (calls, new searches, downloads or clips of your plan are used up; details has limit, used and resets_at), account_paused (until Retry-After) or too_many_at_once (up to 3 searches of one account run at a time; an extra one waits up to 5 s for a free slot, then is refused and not counted; clips — up to 10 of one account are made at a time, an extra one is refused at once and not counted); see Retry-After.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -4202,7 +4282,7 @@
                         }
                     },
                     "503": {
-                        "description": "busy — search or the clip queue is busy; retry after Retry-After seconds.",
+                        "description": "busy — search or the clip queue is busy (searches by image: up to 2 at a time on the whole site) or is temporarily not working on our side: the message says which. Retry after Retry-After seconds; it does not count against the quota.",
                         "headers": {
                             "Retry-After": {
                                 "$ref": "#/components/headers/Retry-After"
@@ -4437,7 +4517,7 @@
                     },
                     "thumbnail_url": {
                         "type": "string",
-                        "description": "480 px WebP. Signed, works for 30 to 31 days: keep the id and ask again, not the link."
+                        "description": "480 px WebP. Signed, works for 30 to 31 days in a browser and for at least 24 hours in scripts and on servers: keep the id and ask again, not the link."
                     },
                     "preview_url": {
                         "type": [
@@ -4588,7 +4668,7 @@
                     },
                     "thumbnail_url": {
                         "type": "string",
-                        "description": "480 px WebP. Signed, works for 30 to 31 days: keep the id and ask again, not the link."
+                        "description": "480 px WebP. Signed, works for 30 to 31 days in a browser and for at least 24 hours in scripts and on servers: keep the id and ask again, not the link."
                     },
                     "preview_url": {
                         "type": [
@@ -4731,7 +4811,7 @@
                     },
                     "thumbnail_url": {
                         "type": "string",
-                        "description": "480 px WebP. Signed, works for 30 to 31 days: keep the id and ask again, not the link."
+                        "description": "480 px WebP. Signed, works for 30 to 31 days in a browser and for at least 24 hours in scripts and on servers: keep the id and ask again, not the link."
                     },
                     "preview_url": {
                         "type": [
@@ -4784,6 +4864,87 @@
                                 ]
                             }
                         }
+                    },
+                    "people": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/Face"
+                        },
+                        "description": "Only with faces=1 or names=1; null — faces of this shot are not counted yet."
+                    },
+                    "people_note": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Face": {
+                "type": "object",
+                "required": [
+                    "face",
+                    "box",
+                    "named"
+                ],
+                "properties": {
+                    "face": {
+                        "type": "string"
+                    },
+                    "box": {
+                        "type": "object",
+                        "required": [
+                            "x",
+                            "y",
+                            "w",
+                            "h"
+                        ],
+                        "properties": {
+                            "x": {
+                                "type": "number"
+                            },
+                            "y": {
+                                "type": "number"
+                            },
+                            "w": {
+                                "type": "number"
+                            },
+                            "h": {
+                                "type": "number"
+                            }
+                        }
+                    },
+                    "named": {
+                        "type": "boolean"
+                    },
+                    "person": {
+                        "anyOf": [
+                            {
+                                "type": "object",
+                                "required": [
+                                    "name",
+                                    "url"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "url": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Only with names=1."
+                    },
+                    "character": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 }
             },
@@ -4825,6 +4986,30 @@
                                 ]
                             }
                         }
+                    },
+                    "actor": {
+                        "type": "object",
+                        "required": [
+                            "name",
+                            "slug",
+                            "url"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "slug": {
+                                "type": "string"
+                            },
+                            "url": {
+                                "type": "string"
+                            }
+                        },
+                        "description": "Only with actor: who was found."
+                    },
+                    "actor_note": {
+                        "type": "string",
+                        "description": "Only with actor: why some shots, or all, are missing."
                     }
                 }
             },
@@ -4969,7 +5154,7 @@
                             "null"
                         ],
                         "format": "date-time",
-                        "description": "null for 480 px: that link works for 30 to 31 days."
+                        "description": "null for 480 px: that link works like thumbnail_url."
                     }
                 }
             },
@@ -5368,6 +5553,37 @@
                             "null"
                         ],
                         "description": "Send it as cursor for the next page; null — no more."
+                    },
+                    "actor": {
+                        "type": "object",
+                        "required": [
+                            "name",
+                            "slug",
+                            "url"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "slug": {
+                                "type": "string"
+                            },
+                            "url": {
+                                "type": "string"
+                            }
+                        },
+                        "description": "Only with actor: who was found."
+                    },
+                    "actor_note": {
+                        "type": "string",
+                        "description": "Only with actor: why some shots, or all, are missing."
+                    },
+                    "total": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Only with actor: how many shots in all."
                     }
                 }
             },

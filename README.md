@@ -35,7 +35,7 @@ mkdir -p ~/.n8n/nodes && cd ~/.n8n/nodes && npm install @filmstills/n8n-nodes-fi
 | | Search by Image | Finds shots that look like an image: a binary file or a public link |
 | | Search by Line of Dialogue | Finds where a line is spoken, and the shot on screen at that moment |
 | | Get Similar | Finds shots that look like this one, from any film |
-| | Get | One shot with its film, its length and its neighbours |
+| | Get | One shot with its film, its length and its neighbours, and with **People in the Shot** the faces, actors and characters |
 | | Get Image | A link to the image, 960 to 1920 px wide, and the file itself with **Download File** |
 | | Save | Adds the shot to your saved shots on filmstills.io, and to a folder |
 | Clip | Create | Orders a short clip (MP4, WebM or GIF), waits for it and downloads it |
@@ -44,7 +44,7 @@ mkdir -p ~/.n8n/nodes && cd ~/.n8n/nodes && npm install @filmstills/n8n-nodes-fi
 | | Get | A film and its numbers: shot length, aspect ratio, palette |
 | | Get Best Shots | The best shots of a film, at most two per scene |
 
-Describe in English what one frame shows: people, objects, place, light, framing. Searches can be narrowed by shot size, light, color, faces, aspect ratio, kind, decade and film.
+Describe in English what one frame shows: people, objects, place, light, framing. Searches can be narrowed by shot size, light, color, faces, aspect ratio, kind, decade and film; **Search by Text** and **Get Best Shots** also by actor, on Pro ×10.
 
 **Simplify** is on by default and keeps the most useful fields. Turn it off to get every field of the [API reference](https://filmstills.io/docs/api?utm_source=n8n).
 

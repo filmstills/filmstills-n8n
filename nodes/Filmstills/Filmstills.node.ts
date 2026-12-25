@@ -115,6 +115,7 @@ const READ_PARAMETERS = [
 	'simplify',
 	'shotId',
 	'filmSlug',
+	'people',
 ];
 
 /** What a read operation of this item asks for; undefined when the operation changes something. */
@@ -150,7 +151,9 @@ async function run(this: IExecuteFunctions, i: number): Promise<INodeExecutionDa
 			return asItems(simplified.call(this, i, data as IDataObject[], simplifyShot));
 		}
 		case 'shot:get': {
+			const people = this.getNodeParameter('people', i, '') as string;
 			const shot = await apiRequest.call(this, 'GET', `/frames/${shotId.call(this, i)}`, {
+				qs: people ? { [people]: 'true' } : {},
 				itemIndex: i,
 				reuse: true,
 			});
@@ -194,7 +197,10 @@ async function run(this: IExecuteFunctions, i: number): Promise<INodeExecutionDa
 			const shots = await apiRequestItems.call(
 				this,
 				`/films/${filmSlug.call(this, i)}/frames`,
-				{ itemIndex: i },
+				{
+					qs: withoutEmpty(this.getNodeParameter('filters', i, {}) as IDataObject),
+					itemIndex: i,
+				},
 				filmLimit.call(this, i),
 				100,
 			);

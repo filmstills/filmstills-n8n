@@ -101,7 +101,12 @@ test('the node knows every parameter and value of the API', () => {
 	check(body('/search/image'), inside('shot', 'searchByImage', 'filters'), ['url', 'limit']);
 	check(query('/lines'), inside('shot', 'searchByLine', 'filters'), paging);
 	check(query('/films'), inside('film', 'getMany', 'filters'), paging);
-	check(query('/films/{slug}/frames'), [], paging);
+	check(query('/films/{slug}/frames'), inside('film', 'getShots', 'filters'), paging);
+	const people = inside('shot', 'get', 'people').filter(({ value }) => value);
+	assert.deepEqual(
+		people.map(({ value }) => value).sort(),
+		query('/frames/{id}').map(({ name }) => name).sort(),
+	);
 	check(
 		body('/frames/{id}/clips'),
 		[...inside('clip', 'create', 'options'), ...own('clip', 'create')],
@@ -309,6 +314,29 @@ test('films: all pages, and an ID never reaches another endpoint', async () => {
 		const { error } = await fails({ ...film, filmSlug }, []);
 		assert.match(error.message, /'Film' is empty or not valid/);
 	}
+});
+
+test('people in the shot and shots of an actor are asked for only when wanted', async () => {
+	const get = { resource: 'shot', operation: 'get', shotId: ID, simplify: true };
+	const plain = await run(get, [{ body: shot() }]);
+	assert.deepEqual(plain.requests[0].qs ?? {}, {});
+	assert.ok(!('people' in plain.items[0].json));
+
+	const people = [{ face: 'f1', named: true, person: { name: 'Ryan Gosling' }, character: 'K' }];
+	const named = await run({ ...get, people: 'names' }, [{ body: { ...shot(), people } }]);
+	assert.deepEqual(named.requests[0].qs, { names: 'true' });
+	assert.deepEqual(named.items[0].json.people, people);
+
+	const film = {
+		resource: 'film',
+		operation: 'getShots',
+		filmSlug: 'alien-1979',
+		returnAll: true,
+		filters: { actor: 'sigourney-weaver' },
+		simplify: true,
+	};
+	const shots = await run(film, [{ body: { data: [shot()], next_cursor: null } }]);
+	assert.equal(shots.requests[0].qs.actor, 'sigourney-weaver');
 });
 
 test('a busy API is asked again, a used up plan is not', async () => {
